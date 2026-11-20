@@ -67,12 +67,28 @@ function Detail({ label, value }: { label: string; value: string }) {
 
 export default async function ProgramPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ code: string }>;
+  searchParams: Promise<{ from?: string }>;
 }) {
   const { code } = await params;
+  const { from } = await searchParams;
   const program = await getProgramByCode(decodeURIComponent(code));
   if (!program) notFound();
+
+  /*
+   * الرجوع إلى حيث أتى الطالب لا إلى الدليل دائماً.
+   *
+   * من فتح البرنامج من نتائج «اعرف تخصصك» — بعد أن أدخل صفّه ومواده
+   * ودرجاته — كان يُردّ إلى دليل الطالب، فيفقد نتائجه ويعيد كل شيء.
+   * والمعالج يحفظ مدخلاته في تخزين الجلسة، فالعودة إليه تُرجعه إلى
+   * تخصّصاته كما تركها.
+   */
+  const cameFromEligibility = from === "eligibility";
+  const back = cameFromEligibility
+    ? { href: "/eligibility", label: "رجوع إلى التخصصات المتاحة لك" }
+    : { href: "/guide", label: "رجوع إلى دليل الطالب" };
 
   const related = await relatedPrograms(program.code, program.field, program.programType);
 
@@ -94,7 +110,7 @@ export default async function ProgramPage({
         ]}
       />
       <PageHero
-        back={{ href: "/guide", label: "رجوع إلى دليل الطالب" }}
+        back={back}
         title={program.name}
         description={`رمز البرنامج ${program.code}`}
         breadcrumb={

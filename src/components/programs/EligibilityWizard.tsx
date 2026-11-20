@@ -3,7 +3,7 @@
 // «اعرف تخصصك»
 // الصفّ أولاً، ثم المواد، ثم النتيجة. طالب الحادي عشر والثاني عشر يدخل
 // درجاته أيضاً فيُحتسب معدّله التنافسي لكل برنامج كما ينصّ الدليل.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, Loader2, TriangleAlert } from "lucide-react";
 import { api, messageOf } from "@/lib/client";
@@ -65,6 +65,41 @@ const MATHS = SUBJECT_GROUPS.math as readonly Subject[];
 const SCIENCES = SUBJECT_GROUPS.science as readonly Subject[];
 const ELECTIVES = [...SUBJECT_GROUPS.science, ...SUBJECT_GROUPS.elective] as readonly Subject[];
 
+/**
+ * ما يُحفظ بين الزيارات.
+ *
+ * الطالب يدخل درجاته، يرى التخصصات، يفتح برنامجاً ليقرأ شروطه، ثم
+ * يرجع — فكان يجد النموذج فارغاً ويعيد كل شيء من أوّله. تُحفظ مدخلاته
+ * في تخزين الجلسة (لا الدائم): تبقى ما دام التبويب مفتوحاً وتزول
+ * بإغلاقه، فلا تبقى درجات طالبٍ على جهازٍ مشترك.
+ *
+ * المدخلات وحدها تُحفظ لا النتائج: النتائج تُحسب من جديد عند العودة،
+ * فلا تُعرض قائمةٌ قديمة إن تغيّرت بيانات الدليل.
+ */
+const SAVED_KEY = "bawsalati:eligibility";
+
+interface SavedState {
+  step: 1 | 2 | 3;
+  grade: string;
+  gender: string;
+  support: Support;
+  noSupport: boolean;
+  math: Subject | "";
+  electives: Subject[];
+  marks: Partial<Record<Subject, string>>;
+}
+
+function readSaved(): SavedState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(SAVED_KEY);
+    return raw ? (JSON.parse(raw) as SavedState) : null;
+  } catch {
+    // تخزين محجوب أو ممتلئ — المعالج يعمل بلا حفظ
+    return null;
+  }
+}
+
 export function EligibilityWizard() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [grade, setGrade] = useState("");
@@ -82,6 +117,58 @@ export function EligibilityWizard() {
   const [result, setResult] = useState<MatchResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  /**
+   * الاستعادة تجري مرةً واحدة بعد التركيب، ولا يُعاد البحث إلا إن كان
+   * الطالب في النتائج.
+   *
+   * ولا تُقرأ الحالة المحفوظة أثناء الرسم: الخادم لا يرى تخزين المتصفّح،
+   * فيرسم نموذجاً فارغاً ويرسم العميل المستعاد فيختلفان (hydration).
+   * فالقراءة بعد التركيب، وضبط الحالة فيه مقصودٌ لا سهو.
+   */
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    const saved = readSaved();
+    if (!saved || !saved.grade) return;
+    /* eslint-disable react-hooks/set-state-in-effect -- استعادةٌ بعد التركيب، وقد شُرح سببها أعلاه */
+    setGrade(saved.grade);
+    setGender(saved.gender);
+    setSupport(saved.support ?? {});
+    setNoSupport(!!saved.noSupport);
+    setMath(saved.math ?? "");
+    setElectives(saved.electives ?? []);
+    setMarks(saved.marks ?? {});
+    // الخطوة الثالثة نتيجةٌ لا مدخلات، فتُعاد من الخادم لا من التخزين
+    setStep(saved.step === 3 ? 2 : saved.step);
+    if (saved.step === 3) setPendingSearch(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+
+  /** طُلبت النتائج بعد استعادة المدخلات، فتُحسب حين تستقرّ الحالة. */
+  const [pendingSearch, setPendingSearch] = useState(false);
+  useEffect(() => {
+    if (!pendingSearch) return;
+    setPendingSearch(false);
+    void submit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingSearch]);
+
+  /** يُحفظ ما يدخله الطالب أولاً بأول، فلا يضيع بمغادرة الصفحة. */
+  useEffect(() => {
+    if (!restored.current) return;
+    try {
+      if (!grade) {
+        window.sessionStorage.removeItem(SAVED_KEY);
+        return;
+      }
+      const state: SavedState = { step, grade, gender, support, noSupport, math, electives, marks };
+      window.sessionStorage.setItem(SAVED_KEY, JSON.stringify(state));
+    } catch {
+      // التخزين ليس شرطاً لعمل المعالج
+    }
+  }, [step, grade, gender, support, noSupport, math, electives, marks]);
 
   const needsMarks = GRADES_WITH_MARKS.includes(grade);
 
@@ -602,7 +689,11 @@ function MatchCard({ match, showCompetitive }: { match: ProgramMatch; showCompet
       </div>
 
       <h3 className="mt-3 text-base leading-relaxed font-bold text-slate-900">
-        <Link href={`/programs/${match.code}`} className="after:absolute after:inset-0">
+        {/* from=eligibility ليعرف البرنامج أنّ الرجوع إلى النتائج لا إلى الدليل */}
+        <Link
+          href={`/programs/${encodeURIComponent(match.code)}?from=eligibility`}
+          className="after:absolute after:inset-0"
+        >
           {match.name}
         </Link>
       </h3>
