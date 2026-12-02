@@ -43,6 +43,62 @@ npm ci → prisma generate → prisma migrate deploy → npm run seed → next b
 `prisma/seed-data/library-books.json`، وولّد أغلفتها مرةً واحدة بـ
 `scripts/make-library-covers.mjs`.
 
+## Railway
+
+المستضيف الحالي. `railway.json` في جذر المستودع يحمل أوامر البناء
+والتشغيل وفحص الحياة، وNixpacks يكتشف Next.js من تلقائه.
+
+| الأمر | القيمة |
+|---|---|
+| البناء | `npm ci && npm run deploy:data && npm run build` |
+| التشغيل | `npm run start` — و`next start` يقرأ `PORT` الذي تحقنه Railway |
+| فحص الحياة | `/api/health` — مسارٌ خفيف لا يلمس القاعدة |
+
+### الخطوات
+
+1. [railway.com](https://railway.com) ← **New Project** ← **Deploy from GitHub repo**
+   ← اختر `sojjadah-cloud/bawsalati` وفرع `main`.
+2. **Root Directory** = `bouslati-next` — المستودع يضمّ أكثر من مجلد،
+   وبدونها يبني Railway الجذر فلا يجد `package.json`.
+3. أضف متغيّرات البيئة (الجدول أدناه).
+4. **Volume** (اختياري لكن مُستحسن): أنشئ قرصاً واربطه بـ`/data`، واضبط
+   `STORAGE_DIR=/data/storage`. بدونه يضيع ما يرفعه الأخصائي مع كل نشر —
+   أمّا كتب المستودع فتعود وحدها، لأنّ `restoreFromRepo` يُعيدها عند أول
+   طلب لها.
+5. **Settings → Networking → Generate Domain** للتجربة، ثم **Custom
+   Domain** لـ`www.bawsalati.com`، وحدّث CNAME عند مُسجّل النطاق إلى
+   العنوان الذي تعطيه Railway.
+6. تأكّد: `https://<العنوان>/api/health?db=1` يردّ `"db":"up"`.
+
+### متغيّرات البيئة
+
+| المتغيّر | القيمة |
+|---|---|
+| `DATABASE_URL` | عنوان Neon المُجمَّع (`NEON_DATABASE_URL` محلياً) |
+| `JWT_SECRET` | سرٌّ عشوائي طويل — **لا تنسخ سرّ Render**، ولّد غيره |
+| `APP_URL` | `https://www.bawsalati.com` |
+| `STORAGE_DIR` | `/data/storage` مع قرص، أو `./storage` بدونه |
+| `TRUSTED_PROXY_HOPS` | `1` |
+| `NOTIFY_PROVIDER` | `callmebot` |
+| `BOOKING_ALERT_PHONE` | `96894996269` |
+| `CALLMEBOT_KEYS` | «الرقم:المفتاح» مفصولة بفواصل |
+| `SEED_PASSWORD` | يلزم عند إنشاء الحسابات أول مرة فقط |
+| `SMTP_*` و`MAIL_FROM` و`BOOKING_ALERT_EMAIL` | كما في قسم البريد أدناه |
+
+لا يُضبط `PORT`: Railway تحقنه، وضبطه يدوياً يكسر الربط.
+
+### لماذا تُركت Render
+
+أُوقفت الخدمة (`Service Suspended`) بعد فشل الدفع في الحساب. والقاعدة
+كانت قد انتقلت إلى Neon قبلها، فلم يضع شيء من البيانات. وملف
+`render.yaml` يبقى في المستودع صالحاً للعودة متى شئت.
+
+### لماذا لا Vercel
+
+جُرّبت في أكتوبر 2026 وفشل بناؤها: خطة Hobby تحدّ الدوالّ بـ12 في النشر
+الواحد، وللمنصة 36 مسار API و33 صفحة. ومع ذلك يبقى قرص Vercel للقراءة
+فقط، فلا يعمل رفع الملفات أصلاً.
+
 ## نقل قاعدة البيانات إلى مزوّد دائم
 
 قاعدة Render المجانية **تُحذف بعد 30 يوماً من إنشائها** — لا تُجمّد بل
