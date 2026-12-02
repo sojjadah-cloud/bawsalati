@@ -2,7 +2,8 @@
   "$schema": "https://railway.com/railway.schema.json",
   "build": {
     "builder": "NIXPACKS",
-    "buildCommand": "npm ci && npm run deploy:data && npm run build"
+    "//": "npm install لا npm ci: ريلواي تُركّب ذاكرة البناء على node_modules/.cache، وnpm ci يمسح node_modules كاملاً قبل التثبيت فيصطدم بنقطة تركيبٍ حيّة ويسقط بـEBUSY. وnpm install يثبّت من package-lock.json نفسه ما دام موافقاً لـpackage.json، فلا تضيع دقّة الإصدارات.",
+    "buildCommand": "npm install --no-audit --no-fund && npm run deploy:data && npm run build"
   },
   "deploy": {
     "startCommand": "npm run start",
