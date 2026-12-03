@@ -8,11 +8,45 @@
  * مع ‎?db=1: يسأل قاعدة البيانات سؤالاً واحداً. الخادم قد يكون حيّاً وقاعدته
  * بعيدة — انتهاء صلاحية قاعدة الخطة المجانية مثلاً — فتصير كل صفحة تعتمد
  * عليها خطأً بينما يقول الفحص إنّ كل شيء بخير. يبقى الردّ 200 في الحالتين
- * كي لا تُعيد Render تشغيل خدمةٍ سليمة، والحالة في الحقل `db`.
+ * كي لا تُعيد الاستضافة تشغيل خدمةٍ سليمة، والحالة في الحقل `db`.
  */
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * شكل عنوان القاعدة بلا سرّه.
+ *
+ * أكثر أسباب سقوط القاعدة في الإنتاج ليست القاعدة بل عنوانها: قيمةٌ لُصقت
+ * ناقصةً في لوحة الاستضافة، أو بقيت فيها علامات التنصيص، أو انكسر السطر في
+ * منتصفها. ورسالة Prisma تذكر المضيف وحده فلا تكفي لمعرفة أين انقطع. فيُعاد
+ * هنا المخطّط وحده — المضيف والمنفذ واسم القاعدة وأسماء الوسائط — ويُحجب
+ * المستخدم وكلمة المرور، فلا يخرج سرٌّ في ردٍّ عامّ.
+ */
+function urlShape(raw: string | undefined): string {
+  if (!raw) return "missing";
+
+  const flags: string[] = [];
+  if (raw !== raw.trim()) flags.push("whitespace-around");
+  if (/[\r\n]/u.test(raw)) flags.push("line-break-inside");
+  const bare = raw.trim().replace(/^["']|["']$/gu, "");
+  if (bare !== raw.trim()) flags.push("quoted");
+  if (/\s/u.test(bare)) flags.push("space-inside");
+  if (/^[A-Z_]+=/u.test(bare)) flags.push("has-name-prefix");
+
+  let shape: string;
+  try {
+    const u = new URL(bare);
+    const params = [...new URLSearchParams(u.search).keys()].join(",");
+    shape =
+      `${u.protocol}//***@${u.hostname}${u.port ? `:${u.port}` : ""}` +
+      `${u.pathname}${params ? `?${params}` : ""}`;
+  } catch {
+    shape = "unparsable";
+  }
+
+  return `${shape} (len=${raw.length}${flags.length ? `, ${flags.join(", ")}` : ""})`;
+}
 
 export async function GET(req: Request) {
   const checkDb = new URL(req.url).searchParams.has("db");
@@ -45,6 +79,7 @@ export async function GET(req: Request) {
         error: (err.message ?? "").split("\n")[0].slice(0, 200),
         meta,
         cause: String(cause).slice(0, 200),
+        url: urlShape(process.env.DATABASE_URL),
       };
       for (const key of Object.keys(detail)) if (!detail[key]) delete detail[key];
     }

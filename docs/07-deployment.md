@@ -50,8 +50,8 @@ npm ci → prisma generate → prisma migrate deploy → npm run seed → next b
 
 | الأمر | القيمة |
 |---|---|
-| البناء | `npm ci && npm run deploy:data && npm run build` |
-| التشغيل | `npm run start` — و`next start` يقرأ `PORT` الذي تحقنه Railway |
+| البناء | `npm install && npm run deploy:data && npm run build` — `npm ci` يمسح `node_modules` وفيه نقطة تركيب ذاكرة البناء الحيّة، فيسقط بـ`EBUSY` |
+| التشغيل | `npm run start` — و`next start` يستمع على `3000` |
 | فحص الحياة | `/api/health` — مسارٌ خفيف لا يلمس القاعدة |
 
 ### الخطوات
@@ -85,7 +85,26 @@ npm ci → prisma generate → prisma migrate deploy → npm run seed → next b
 | `SEED_PASSWORD` | يلزم عند إنشاء الحسابات أول مرة فقط |
 | `SMTP_*` و`MAIL_FROM` و`BOOKING_ALERT_EMAIL` | كما في قسم البريد أدناه |
 
-لا يُضبط `PORT`: Railway تحقنه، وضبطه يدوياً يكسر الربط.
+**`PORT` لا تحقنه Railway.** المحقون هو `RAILWAY_*` وحده، فيستمع `next start`
+على `3000` الافتراضي، وتكتشفه Railway عند توليد العنوان. فإن ضبطتَه يدوياً
+فاضبطه في إعدادات الشبكة كذلك.
+
+### `DATABASE_URL` يسقط بصمت إن لُصق خطأً
+
+القيمة تبدأ بـ`postgresql://` ولا شيء قبلها. ومُحلّل الاتصال يقرأ ما لا يبدأ
+بمخطّط عنواناً نسبياً فوق عنوانٍ وهميّ اسمه `base`، فتسقط القاعدة ويقول الخطأ
+`DatabaseNotReachable { host: "base" }` بينما القاعدة سليمة تماماً:
+
+| القيمة | المضيف المقروء |
+|---|---|
+| `postgresql://…neon.tech/neondb` | المضيف الصحيح ✅ |
+| `"postgresql://…"` بعلامات تنصيص | `base` ✘ |
+| `DATABASE_URL=postgresql://…` | `base` ✘ |
+| ` postgresql://…` بمسافة سابقة | `base` ✘ |
+
+و`/api/health?db=1` يُظهر في الحقل `url` مخطّط العنوان مع علامات العلّة
+(`quoted` · `has-name-prefix` · `whitespace-around` · `line-break-inside`)
+محجوبَ المستخدم وكلمة المرور، فيُقرأ الخلل بلا كشف السرّ.
 
 ### لماذا تُركت Render
 
