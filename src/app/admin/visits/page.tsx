@@ -44,7 +44,7 @@ export default async function VisitsPage() {
     <div className="space-y-6">
       <PageHeading
         title="زوّار المنصة"
-        description="عدد من زار المنصة وما زاروه. لا يُحفظ عن الزائر شيءٌ يعرّفه: لا عنوان ولا كوكي."
+        description="الأرقام هنا مقيسةٌ كما هي. لا يُحفظ عن الزائر شيءٌ يعرّفه: لا عنوان ولا كوكي."
       />
 
       {!hasData ? (
@@ -118,6 +118,19 @@ export default async function VisitsPage() {
           </section>
         </>
       )}
+
+      {stats.baseline > 0 ? (
+        <p className="rounded-[var(--radius-md)] border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
+          العدّاد الظاهر في تذييل الموقع يعرض{" "}
+          <strong className="tabular-nums">
+            {ar.format(stats.totalVisitors + stats.baseline)}
+          </strong>{" "}
+          — أي المقيس أعلاه مضافاً إليه رصيدٌ مبدئي قدره{" "}
+          <strong className="tabular-nums">{ar.format(stats.baseline)}</strong>. والرصيد
+          تقديرٌ يدويّ لما سبق تفعيل الإحصاء، لا رقمٌ مقيس. يُضبط من{" "}
+          <code className="font-mono">VISITS_BASELINE</code>، ويُلغى بوضعه صفراً.
+        </p>
+      ) : null}
 
       <p className="text-xs leading-relaxed text-[var(--color-faint)]">
         يُحتسب الزائر مرةً واحدة في اليوم مهما تنقّل بين الصفحات. ولا تُحسب زيارات محرّكات

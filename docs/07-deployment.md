@@ -83,6 +83,7 @@ npm ci → prisma generate → prisma migrate deploy → npm run seed → next b
 | `BOOKING_ALERT_PHONE` | `96894996269` |
 | `CALLMEBOT_KEYS` | «الرقم:المفتاح» مفصولة بفواصل |
 | `SEED_PASSWORD` | يلزم عند إنشاء الحسابات أول مرة فقط |
+| `VISITS_BASELINE` | رصيد عدّاد التذييل المبدئي — تقديرٌ يدويّ لا قياس، و`0` يُلغيه |
 | `SMTP_*` و`MAIL_FROM` و`BOOKING_ALERT_EMAIL` | كما في قسم البريد أدناه |
 
 **`PORT` لا تحقنه Railway.** المحقون هو `RAILWAY_*` وحده، فيستمع `next start`

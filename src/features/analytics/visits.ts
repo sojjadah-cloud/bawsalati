@@ -16,6 +16,25 @@ import { prisma } from "@/lib/prisma";
 const BOT =
   /bot|crawler|spider|crawling|slurp|bingpreview|facebookexternalhit|whatsapp|telegram|discord|preview|monitor|uptime|keepalive|curl|wget|python-requests|axios|headless|lighthouse|pingdom|semrush|ahrefs|dataprovider|phantomjs|node-fetch/i;
 
+/**
+ * رصيدٌ مبدئي يُضاف إلى العدّاد الظاهر في تذييل الموقع وحده.
+ *
+ * العدّ الآليّ بدأ يوم نُشر الإحصاء، والمنصة تعمل قبله بشهور. فالمقيس
+ * وحده يقول للزائر إنّ أحداً لم يزرها، وليس ذلك صحيحاً.
+ *
+ * وهذا الرقم **تقديرٌ يدويّ لما سبق التتبّع، لا قياس**. يُضبط من
+ * VISITS_BASELINE، ويُلغى بوضعه صفراً. ولوحة الإدارة لا تضيفه إلى شيء:
+ * تعرض المقيس وحده وتذكر الرصيد منفصلاً، كي لا يختلط ما عُدَّ بما قُدِّر.
+ */
+export function readBaseline(raw: string | undefined): number {
+  const n = Number(raw);
+  // قيمةٌ فارغة أو نصٌّ أو سالبٌ أو كسر: الرصيد صفر. عدّادٌ بلا رصيد
+  // خيرٌ من عدّادٍ برقمٍ لا معنى له.
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+export const VISITS_BASELINE: number = readBaseline(process.env.VISITS_BASELINE ?? "2241");
+
 /** مسارات لا تُحسب: الإدارة، وواجهات البيانات، والملفات. */
 const SKIP = /^\/(admin|specialist|login|api|_next)(\/|$)/u;
 
@@ -103,6 +122,8 @@ export interface VisitStats {
   monthVisitors: number;
   totalVisitors: number;
   totalViews: number;
+  /** الرصيد المبدئي المضاف في التذييل — مذكورٌ هنا ولا يُضاف إلى الأرقام */
+  baseline: number;
   /** آخر ثلاثين يوماً للمخطّط */
   daily: { day: string; visitors: number; views: number }[];
   /** أكثر الصفحات زيارة */
@@ -147,6 +168,7 @@ export async function visitStats(): Promise<VisitStats> {
     monthVisitors: month._sum.visitors ?? 0,
     totalVisitors: totals._sum.visitors ?? 0,
     totalViews: totals._sum.views ?? 0,
+    baseline: VISITS_BASELINE,
     daily: daily.map((d) => ({
       day: d.day.toISOString().slice(0, 10),
       visitors: d._sum.visitors ?? 0,
@@ -161,10 +183,13 @@ export async function visitStats(): Promise<VisitStats> {
   };
 }
 
-/** إجمالي الزوّار وحده — للعدّاد الظاهر في تذييل الموقع. */
+/**
+ * إجمالي الزوّار للعدّاد الظاهر في التذييل — المقيس مضافاً إليه الرصيد
+ * المبدئي. وهو الموضع الوحيد الذي يُضاف فيه الرصيد.
+ */
 export async function totalVisitors(): Promise<number> {
   const total = await prisma.pageView.aggregate({ _sum: { visitors: true } });
-  return total._sum.visitors ?? 0;
+  return (total._sum.visitors ?? 0) + VISITS_BASELINE;
 }
 
 /**

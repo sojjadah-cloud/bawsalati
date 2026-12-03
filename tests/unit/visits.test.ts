@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countable, normalizePath, omanDay } from "@/features/analytics/visits";
+import { countable, normalizePath, omanDay, readBaseline } from "@/features/analytics/visits";
 
 /**
  * قواعد العدّ. الرقم الذي يراه الأخصائي يجب أن يعني «طلاباً زاروا»،
@@ -72,5 +72,26 @@ describe("اليوم بتوقيت عُمان", () => {
   it("التاريخ بلا وقت، فيصلح مفتاحاً ليوم", () => {
     const day = omanDay(new Date("2026-11-05T13:37:42Z"));
     expect(day.toISOString()).toBe("2026-11-05T00:00:00.000Z");
+  });
+});
+
+describe("الرصيد المبدئي للعدّاد", () => {
+  it("يقرأ رقماً موجباً كما هو", () => {
+    expect(readBaseline("2241")).toBe(2241);
+  });
+
+  it("الكسر يُقطع، فالزائر لا يتجزّأ", () => {
+    expect(readBaseline("12.9")).toBe(12);
+  });
+
+  it("الصفر يُلغي الرصيد فيُعرض المقيس وحده", () => {
+    expect(readBaseline("0")).toBe(0);
+  });
+
+  it("السالب والنصّ والفراغ كلّها صفر، فلا يُعرض رقمٌ لا معنى له", () => {
+    expect(readBaseline("-5")).toBe(0);
+    expect(readBaseline("كثير")).toBe(0);
+    expect(readBaseline("")).toBe(0);
+    expect(readBaseline(undefined)).toBe(0);
   });
 });
